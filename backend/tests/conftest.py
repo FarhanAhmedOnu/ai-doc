@@ -1,3 +1,4 @@
+import os
 import time
 
 import pytest
@@ -16,20 +17,29 @@ MOCK_LLM_JSON = (
     '"line_items":[]}'
 )
 
+# GitHub Actions automatically sets GITHUB_ACTIONS=true
+IS_GITHUB_CI = os.getenv("GITHUB_ACTIONS") == "true"
+
+# Optional local override:
+# cmd:        set RUN_LLM_TESTS=0
+# PowerShell: $env:RUN_LLM_TESTS="0"
+USE_REAL_LLM_LOCALLY = (not IS_GITHUB_CI) and os.getenv("RUN_LLM_TESTS", "1") != "0"
+
 
 @pytest.fixture(autouse=True)
-def fast_offline_tests(monkeypatch):
-    # Run background tasks immediately during tests
+def test_environment(monkeypatch):
+    # Always run background tasks immediately in tests
     huey.immediate = True
 
-    # Do not sleep in dummy/real task code
+    # Never sleep during tests
     monkeypatch.setattr(time, "sleep", lambda x: None)
 
-    # Never call real LM Studio during pytest / CI
-    monkeypatch.setattr(
-        "app.extractors.chat",
-        lambda *args, **kwargs: MOCK_LLM_JSON,
-    )
+    # Only mock LLM in GitHub CI, or if user disables local LLM tests
+    if not USE_REAL_LLM_LOCALLY:
+        monkeypatch.setattr(
+            "app.extractors.chat",
+            lambda *args, **kwargs: MOCK_LLM_JSON,
+        )
 
     yield
 

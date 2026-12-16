@@ -70,18 +70,12 @@ def test_get_missing_document_returns_404():
 
 def test_background_task_updates_db():
     """Prove the background task actually changed the DB status to completed."""
-    
-    # We mock the LLM call so the test runs instantly without needing LM Studio
-    with patch("app.extractors.chat") as mock_chat:
-        mock_chat.return_value = '{"invoice_number": "123", "total": 500}'
-        
-        files = {"file": ("bg_test.csv", io.BytesIO(b"id,name\n1,test"), "text/csv")}
-        resp = client.post("/api/v1/documents", files=files)
-        doc_id = resp.json()["id"]
+    files = {"file": ("bg_test.csv", io.BytesIO(b"id,name\n1,test"), "text/csv")}
+    resp = client.post("/api/v1/documents", files=files)
+    doc_id = resp.json()["id"]
 
-        with SessionLocal() as session:
-            doc = session.query(Document).filter(Document.id == doc_id).first()
-            assert doc.status == "completed"
-            # Verify the extracted data was saved!
-            assert doc.extracted_data is not None
-            assert doc.extracted_data.get("invoice_number") == "123"
+    with SessionLocal() as session:
+        doc = session.query(Document).filter(Document.id == doc_id).first()
+        assert doc.status == "completed"
+        assert doc.extracted_data is not None
+        assert doc.extracted_data.get("invoice_number") == "123"
