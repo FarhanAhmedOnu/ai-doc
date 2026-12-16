@@ -24,3 +24,10 @@ class Base(DeclarativeBase):
 def get_session():
     with SessionLocal() as session:
         yield session
+
+
+# --- NEW: Create tables on startup ---
+# We import models here so Base knows about them before creating tables.
+from app.models import Document  # noqa: E402
+
+Base.metadata.create_all(bind=engine)
