@@ -1,7 +1,7 @@
 import shutil
 import uuid
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from pydantic import BaseModel, ConfigDict
@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_session
 from app.models import Document
-from app.tasks import process_document  # You already had this!
+from app.tasks import process_document 
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 settings = get_settings()
@@ -22,6 +22,7 @@ class DocumentResponse(BaseModel):
     original_filename: str
     file_type: str
     status: str
+    extracted_data: Optional[dict] = None
 
 
 @router.post("", status_code=201, response_model=DocumentResponse)
