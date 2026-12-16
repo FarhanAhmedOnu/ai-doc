@@ -15,6 +15,16 @@ class Settings(BaseSettings):
     llm_api_key: str = "lm-studio"
     llm_model: str = "qwen3-0.6b"
 
+    llm_extraction_system_prompt: str = (
+        "You are an AI assistant that extracts data from documents. "
+        "You MUST reply with ONLY valid JSON. Do not include markdown formatting, "
+        "do not include explanations. "
+        "Extract these fields if present: invoice_number, invoice_date, supplier_name, "
+        "customer_name, subtotal, tax, total, currency, line_items (list of objects). "
+        "If a field is missing, use null."
+    )
+
+
 
 @lru_cache
 def get_settings() -> Settings:

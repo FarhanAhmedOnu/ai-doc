@@ -5,6 +5,8 @@ from app.main import app
 from app.db import SessionLocal
 from app.models import Document
 
+from unittest.mock import patch
+
 client = TestClient(app)
 
 
@@ -68,13 +70,18 @@ def test_get_missing_document_returns_404():
 
 def test_background_task_updates_db():
     """Prove the background task actually changed the DB status to completed."""
-    # 1. Upload a file (huey.immediate=True makes the task run instantly)
-    files = {"file": ("bg_test.csv", io.BytesIO(b"a,b"), "text/csv")}
-    resp = client.post("/api/v1/documents", files=files)
-    doc_id = resp.json()["id"]
+    
+    # We mock the LLM call so the test runs instantly without needing LM Studio
+    with patch("app.extractors.chat") as mock_chat:
+        mock_chat.return_value = '{"invoice_number": "123", "total": 500}'
+        
+        files = {"file": ("bg_test.csv", io.BytesIO(b"id,name\n1,test"), "text/csv")}
+        resp = client.post("/api/v1/documents", files=files)
+        doc_id = resp.json()["id"]
 
-    # 2. Open a fresh database session and check the real DB state
-    with SessionLocal() as session:
-        doc = session.query(Document).filter(Document.id == doc_id).first()
-        # The API returned "pending", but the DB was updated to "completed" by the worker!
-        assert doc.status == "completed"
+        with SessionLocal() as session:
+            doc = session.query(Document).filter(Document.id == doc_id).first()
+            assert doc.status == "completed"
+            # Verify the extracted data was saved!
+            assert doc.extracted_data is not None
+            assert doc.extracted_data.get("invoice_number") == "123"
