@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     app_name: str = "Document Intelligence API"
     environment: str = "dev"
     api_prefix: str = "/api/v1"
+    data_dir: str = "./var"
+    database_url: str = "sqlite:///./var/docintel.db"
 
 
 @lru_cache
