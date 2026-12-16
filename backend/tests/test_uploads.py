@@ -30,3 +30,35 @@ def test_upload_unsupported_file_fails():
     
     assert response.status_code == 400
     assert "Unsupported file type" in response.json()["detail"]
+
+
+def test_list_documents():
+    # Upload one first
+    files = {"file": ("list_test.csv", io.BytesIO(b"a,b"), "text/csv")}
+    client.post("/api/v1/documents", files=files)
+
+    response = client.get("/api/v1/documents")
+    assert response.status_code == 200
+    data = response.json()
+    assert isinstance(data, list)
+    # Check if our file is in the list
+    assert any(d["original_filename"] == "list_test.csv" for d in data)
+
+
+def test_get_single_document():
+    # Upload one and get its ID
+    files = {"file": ("single_test.csv", io.BytesIO(b"a,b"), "text/csv")}
+    upload_resp = client.post("/api/v1/documents", files=files)
+    doc_id = upload_resp.json()["id"]
+
+    response = client.get(f"/api/v1/documents/{doc_id}")
+    assert response.status_code == 200
+    assert response.json()["id"] == doc_id
+
+
+def test_get_missing_document_returns_404():
+    # Use a fake UUID
+    fake_id = "00000000-0000-0000-0000-000000000000"
+    response = client.get(f"/api/v1/documents/{fake_id}")
+    assert response.status_code == 404
+    assert "Document not found" in response.json()["detail"]

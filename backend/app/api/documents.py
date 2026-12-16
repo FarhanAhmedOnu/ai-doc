@@ -1,8 +1,10 @@
 import shutil
 import uuid
 from pathlib import Path
+from typing import List
 
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -13,7 +15,16 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 settings = get_settings()
 
 
-@router.post("", status_code=201)
+# Pydantic schema for clean API responses
+class DocumentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    original_filename: str
+    file_type: str
+    status: str
+
+
+@router.post("", status_code=201, response_model=DocumentResponse)
 def upload_document(
     file: UploadFile = File(...),
     session: Session = Depends(get_session)
@@ -31,7 +42,6 @@ def upload_document(
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     # 3. Save the file to disk
-    # We use the UUID to avoid filename collisions/overwrites
     file_path = upload_dir / f"{doc_id}{suffix}"
     with file_path.open("wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
@@ -46,10 +56,20 @@ def upload_document(
     session.add(db_doc)
     session.commit()
 
-    return {
-        "id": doc_id,
-        "original_filename": file.filename,
-        "file_type": db_doc.file_type,
-        "status": "pending",
-        "message": "File uploaded successfully."
-    }
+    return db_doc
+
+
+@router.get("", response_model=List[DocumentResponse])
+def list_documents(session: Session = Depends(get_session)):
+    """List all uploaded documents, newest first."""
+    docs = session.query(Document).order_by(Document.created_at.desc()).all()
+    return docs
+
+
+@router.get("/{doc_id}", response_model=DocumentResponse)
+def get_document(doc_id: str, session: Session = Depends(get_session)):
+    """Get a single document by its ID."""
+    doc = session.query(Document).filter(Document.id == doc_id).first()
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return doc
