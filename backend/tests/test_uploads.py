@@ -2,6 +2,9 @@ import io
 from fastapi.testclient import TestClient
 from app.main import app
 
+from app.db import SessionLocal
+from app.models import Document
+
 client = TestClient(app)
 
 
@@ -62,3 +65,16 @@ def test_get_missing_document_returns_404():
     response = client.get(f"/api/v1/documents/{fake_id}")
     assert response.status_code == 404
     assert "Document not found" in response.json()["detail"]
+
+def test_background_task_updates_db():
+    """Prove the background task actually changed the DB status to completed."""
+    # 1. Upload a file (huey.immediate=True makes the task run instantly)
+    files = {"file": ("bg_test.csv", io.BytesIO(b"a,b"), "text/csv")}
+    resp = client.post("/api/v1/documents", files=files)
+    doc_id = resp.json()["id"]
+
+    # 2. Open a fresh database session and check the real DB state
+    with SessionLocal() as session:
+        doc = session.query(Document).filter(Document.id == doc_id).first()
+        # The API returned "pending", but the DB was updated to "completed" by the worker!
+        assert doc.status == "completed"
