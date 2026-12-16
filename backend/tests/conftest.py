@@ -1,17 +1,36 @@
-import pytest
-from app.queue import huey
-from app.tasks import process_document
 import time
 
+import pytest
+
+from app.queue import huey
+
+MOCK_LLM_JSON = (
+    '{"invoice_number":"123",'
+    '"invoice_date":null,'
+    '"supplier_name":"Mock Supplier",'
+    '"customer_name":"Mock Customer",'
+    '"subtotal":"400.00",'
+    '"tax":"100.00",'
+    '"total":"500.00",'
+    '"currency":"USD",'
+    '"line_items":[]}'
+)
+
+
 @pytest.fixture(autouse=True)
-def fast_background_tasks(monkeypatch):
-    # 1. Make huey run tasks immediately in the same thread during tests
+def fast_offline_tests(monkeypatch):
+    # Run background tasks immediately during tests
     huey.immediate = True
-    
-    # 2. Patch time.sleep so our dummy 3-second task doesn't slow down tests
+
+    # Do not sleep in dummy/real task code
     monkeypatch.setattr(time, "sleep", lambda x: None)
-    
+
+    # Never call real LM Studio during pytest / CI
+    monkeypatch.setattr(
+        "app.extractors.chat",
+        lambda *args, **kwargs: MOCK_LLM_JSON,
+    )
+
     yield
-    
-    # Reset after test
+
     huey.immediate = False
